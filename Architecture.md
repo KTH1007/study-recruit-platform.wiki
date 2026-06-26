@@ -32,6 +32,11 @@ Client
 
 ## Java -> Kotlin 마이그레이션 이유
 
+- **Null 안전성**: `nullable(?)`과 non-null을 컴파일 타임에 구분해 NPE 원천 차단.
+  Java의 `Optional`, `@NonNull`은 런타임까지 보장되지 않음
+- **간결한 문법**: `data class`, 확장 함수, `when` 표현식으로 보일러플레이트 제거.
+  엔티티·DTO 변환 코드량이 눈에 띄게 감소
+
 ---
 
 ## 주요 흐름
@@ -54,6 +59,7 @@ App -> Outbox DB 저장 -> Kafka 발행
   -> RedisNotificationSubscriber
   -> SSE -> Client
 ```
+
 > **Kafka를 거치는 이유**: Outbox 패턴으로 DB에 먼저 저장 후 Kafka 발행.
 > 발행 실패 시 `OutboxRetryScheduler`가 재시도해 유실 방지.
 
