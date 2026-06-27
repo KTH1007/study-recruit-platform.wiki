@@ -35,7 +35,7 @@ Client
 - **Null 안전성**: `nullable(?)`과 non-null을 컴파일 타임에 구분해 NPE 원천 차단.
   Java의 `Optional`, `@NonNull`은 런타임까지 보장되지 않음
 - **간결한 문법**: `data class`, 확장 함수, `when` 표현식으로 보일러플레이트 제거.
-  엔티티·DTO 변환 코드량이 눈에 띄게 감소
+  엔티티 - DTO 변환 코드량이 눈에 띄게 감소
 
 ---
 
@@ -93,9 +93,9 @@ App -> Outbox -> Kafka (post-sync topic)
 
 | 컴포넌트 | 역할 |
 |---------|------|
-| MySQL 8.0 | 주 데이터 저장소. JPA + jOOQ, HikariCP max 50 |
-| Redis 7 | 게시글 캐시, Pub/Sub (알림·채팅), RateLimit, Idempotency, Refresh Token |
-| Kafka KRaft | 알림·ES 동기화 비동기 처리. DLT로 실패 메시지 격리 |
+| MySQL 8.0 | 주 데이터 저장소. JPA + jOOQ, HikariCP |
+| Redis 7 | 게시글 캐시, Pub/Sub (알림, 채팅), RateLimit, Idempotency, Refresh Token |
+| Kafka KRaft | 알림, ES 동기화 비동기 처리. DLT로 실패 메시지 격리 |
 | Elasticsearch 9.0.2 | 게시글 검색 (nori 분석기, 동의어 필터) + 로그 저장 |
 | Logstash | App Logback JSON -> TCP 5044 수신 -> ES 인덱싱 |
 | Kibana | ES 로그 시각화 (:5601), requestId 기반 요청 추적 |
