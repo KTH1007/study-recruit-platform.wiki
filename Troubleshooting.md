@@ -21,22 +21,7 @@ fun findByPostIdWithLock(postId: UUID): StudyPost?
 
 ---
 
-## 2. HikariCP 커넥션 고갈
-
-**증상**: 1만 VUs 부하 시 p(95) 응답시간 9.76초, 커넥션 대기 타임아웃 다수 발생
-
-**원인**: 기본 HikariCP 커넥션 풀 10개로 동시 요청 처리 불가
-
-**해결**: `maximum-pool-size: 50`으로 상향
-
-**결과**: p(95) 9.76s -> 7.1s (27% 개선)
-
-> 커넥션 수 = `(CPU 코어 수 × 2) + 유효 디스크 스핀들 수` 공식 참고.
-> t3.large 2 vCPU 기준 이론값은 ~5개이나 I/O 대기 시간이 길어 실측 기준 50개로 설정
-
----
-
-## 3. 알림 처리로 인한 API 응답 지연
+## 2. 알림 처리로 인한 API 응답 지연
 
 **증상**: 댓글 작성 API p(95) 급등, 에러율 87%
 
@@ -60,7 +45,7 @@ fun notificationExecutor(): Executor {
 
 ---
 
-## 4. 비동기 스레드에서 MDC 컨텍스트 소실
+## 3. 비동기 스레드에서 MDC 컨텍스트 소실
 
 **증상**: `@Async` 처리 시 로그에 `requestId`, `userId`가 빠져 Kibana에서 요청 추적 불가
 
@@ -84,7 +69,7 @@ private fun mdcTaskDecorator(): TaskDecorator = TaskDecorator { task ->
 
 ---
 
-## 5. 멀티 인스턴스 알림·채팅 미수신
+## 4. 멀티 인스턴스 알림, 채팅 미수신
 
 **증상**: App1에 연결된 클라이언트가 보낸 채팅이 App2에 연결된 클라이언트에게 전달 안 됨
 
@@ -97,7 +82,7 @@ private fun mdcTaskDecorator(): TaskDecorator = TaskDecorator { task ->
 
 ---
 
-## 6. Kafka 발행 실패 시 알림 유실
+## 5. Kafka 발행 실패 시 알림 유실
 
 **증상**: Kafka 브로커 일시 장애 시 알림 이벤트 소멸
 
@@ -115,7 +100,7 @@ private fun mdcTaskDecorator(): TaskDecorator = TaskDecorator { task ->
 
 ---
 
-## 7. CI 빌드 시 jOOQ 코드 생성 실패
+## 6. CI 빌드 시 jOOQ 코드 생성 실패
 
 **증상**: GitHub Actions에서 `generateJooq` 태스크 실행 시 DB 연결 없어 빌드 실패
 
