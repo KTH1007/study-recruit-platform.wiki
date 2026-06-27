@@ -108,3 +108,14 @@ private fun mdcTaskDecorator(): TaskDecorator = TaskDecorator { task ->
 
 **해결**: CI Gradle 명령에 `-x generateJooq` 추가로 코드 생성 태스크 스킵
 생성된 jOOQ 클래스는 소스로 커밋해 CI에서 별도 생성 없이 빌드
+
+
+## 7. 스파이크 테스트 dial: i/o timeout
+
+**증상**: 15,000 VU 스파이크 테스트에서 `dial: i/o timeout` 발생, 에러율 급등
+
+**원인 분석**:
+- accept 큐 포화 가능성 → accept-count를 10000으로 늘리려 했으나 근본 해결이 아니라고 판단해 보류
+- 단일 서버 한계 -> k6와 앱이 같은 머신에서 자원 경쟁, 실제 처리 한계 도달
+
+**결론**: 설정값으로 해결할 문제가 아닌 단일 서버 인스턴스 한계. 실무라면 Auto Scaling으로 서버를 수평 확장하는 방식으로 해결해야 함을 인식
