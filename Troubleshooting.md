@@ -5,26 +5,28 @@
 **증상**: 20명이 동시에 같은 게시글에 지원 시 `DataIntegrityViolationException` 발생,
 일부 요청 500 에러
 
-**원인**: `SELECT`(중복 체크) → `INSERT` 사이에 다른 트랜잭션이 끼어들어 유니크 제약 위반
+**원인**: `SELECT`(중복 체크) -> `INSERT` 사이에 다른 트랜잭션이 끼어들어 유니크 제약 위반
 
 **해결**:
 ```kotlin
 @Lock(LockModeType.PESSIMISTIC_WRITE)
 @QueryHints(QueryHint(name = JAKARTA_LOCK_TIMEOUT, value = "3000"))
 fun findByPostIdWithLock(postId: UUID): StudyPost?
+```
 - 비관적 락으로 게시글 행 선점
 - 락 타임아웃 3초로 무한 대기 방지
-- DataIntegrityViolationException catch → 409 응답
-- 락 획득 순서를 항상 게시글 → 지원 단방향 고정으로 데드락 제거
+- DataIntegrityViolationException catch -> 409 응답
+- 락 획득 순서를 항상 게시글 -> 지원 단방향 고정으로 데드락 제거
 
 ---
-2. 알림 처리로 인한 API 응답 지연
+## 2. 알림 처리로 인한 API 응답 지연
 
 증상: 댓글 작성 API p(95) 급등, 에러율 87%
 
-원인: 댓글 저장 + 알림 DB 저장 + Redis Pub/Sub 발행이 동기 처리 → 커넥션 즉시 고갈
+원인: 댓글 저장 + 알림 DB 저장 + Redis Pub/Sub 발행이 동기 처리 -> 커넥션 즉시 고갈
 
 해결: @Async("notificationExecutor")로 알림 처리 분리
+```Kotlin
 @Bean(name = ["notificationExecutor"])
 fun notificationExecutor(): Executor {
     val executor = SimpleAsyncTaskExecutor("notification-")
@@ -32,18 +34,20 @@ fun notificationExecutor(): Executor {
     executor.setTaskDecorator(mdcTaskDecorator())
     return executor
 }
+```
 ThreadPoolExecutor.DiscardPolicy 적용 — 풀 포화 시 알림만 조용히 버리고 API 정상 응답 유지
 
-결과: 에러율 87% → 2.3%, RPS 137 → 940 (585% 향상)
+결과: 에러율 87% -> 2.3%, RPS 137 -> 940 (585% 향상)
 
 ---
-3. 비동기 스레드에서 MDC 컨텍스트 소실
+## 3. 비동기 스레드에서 MDC 컨텍스트 소실
 
 증상: @Async 처리 시 로그에 requestId, userId가 빠져 Kibana에서 요청 추적 불가
 
-원인: MDC는 ThreadLocal 기반 → 부모 스레드의 컨텍스트가 자식 스레드로 전파되지 않음
+원인: MDC는 ThreadLocal 기반 -> 부모 스레드의 컨텍스트가 자식 스레드로 전파되지 않음
 
 해결: TaskDecorator로 비동기 실행 전 MDC 컨텍스트 캡처 후 주입
+```Kotlin
 private fun mdcTaskDecorator(): TaskDecorator = TaskDecorator { task ->
     val mdcContext = MDC.getCopyOfContextMap()
     Runnable {
@@ -55,20 +59,21 @@ private fun mdcTaskDecorator(): TaskDecorator = TaskDecorator { task ->
         }
     }
 }
+```
 
 ---
-4. 멀티 인스턴스 알림, 채팅 미수신
+## 4. 멀티 인스턴스 알림, 채팅 미수신
 
 증상: App1에 연결된 클라이언트가 보낸 채팅이 App2에 연결된 클라이언트에게 전달 안 됨
 
-원인: WebSocket STOMP 세션은 인스턴스별로 독립적 → 다른 인스턴스의 연결에 접근 불가
+원인: WebSocket STOMP 세션은 인스턴스별로 독립적 -> 다른 인스턴스의 연결에 접근 불가
 
 해결: Redis Pub/Sub으로 인스턴스 간 브로드캐스트
-- 채팅: RedisChatPublisherAdapter.publish() → 전 인스턴스 구독 → 각자 WebSocket 전달
-- 알림: Kafka Consumer → Redis Pub/Sub → 전 인스턴스 → SSE 전달
+- 채팅: RedisChatPublisherAdapter.publish() -> 전 인스턴스 구독 -> 각자 WebSocket 전달
+- 알림: Kafka Consumer -> Redis Pub/Sub -> 전 인스턴스 -> SSE 전달
 
 ---
-5. Kafka 발행 실패 시 알림 유실
+## 5. Kafka 발행 실패 시 알림 유실
 
 증상: Kafka 브로커 일시 장애 시 알림 이벤트 소멸
 
@@ -76,13 +81,13 @@ private fun mdcTaskDecorator(): TaskDecorator = TaskDecorator { task ->
 
 해결: Outbox 패턴 도입
 알림 이벤트 발생
-  → Outbox DB 저장 (같은 트랜잭션)
-  → Kafka 발행 시도
-  → 실패 시 OutboxRetryScheduler가 PENDING 상태 재시도
-  → 영구 실패 시 FAILED 처리 후 DLT 격리
+  -> Outbox DB 저장 (같은 트랜잭션)
+  -> Kafka 발행 시도
+  -> 실패 시 OutboxRetryScheduler가 PENDING 상태 재시도
+  -> 영구 실패 시 FAILED 처리 후 DLT 격리
 
 ---
-6. CI 빌드 시 jOOQ 코드 생성 실패
+## 6. CI 빌드 시 jOOQ 코드 생성 실패
 
 증상: GitHub Actions에서 generateJooq 태스크 실행 시 DB 연결 없어 빌드 실패
 
@@ -92,7 +97,7 @@ private fun mdcTaskDecorator(): TaskDecorator = TaskDecorator { task ->
 생성된 jOOQ 클래스는 소스로 커밋해 CI에서 별도 생성 없이 빌드
 
 ---
-7. IdempotencyFilter 응답 이중 쓰기
+## 7. IdempotencyFilter 응답 이중 쓰기
 
 증상: Idempotency-Key 헤더가 있는 요청에서
 Trailing token found after value Jackson 역직렬화 오류 발생
@@ -105,16 +110,18 @@ IdempotencyFilter에서도 wrapper.flushBuffer()를 명시적으로 호출해 bo
 - IdempotencyFilter에서 캡처한 body를 딱 한 번만 response에 쓰도록 수정
 - status code도 함께 캐시("201|{body}" 형식)해 재응답 시 원래 상태 코드 복원
 
-// 수정 전: flushBuffer()에서 response에 write → filter에서도 write → 이중 쓰기
+```Kotlin
+// 수정 전: flushBuffer()에서 response에 write -> filter에서도 write -> 이중 쓰기
 // 수정 후: filter에서만 write
 val capturedBody = wrapper.capturedBody
 val capturedStatus = wrapper.statusCode
 idempotencyStoragePort.set(redisKey, "$capturedStatus|$capturedBody", TTL)
 response.status = capturedStatus
 response.writer.write(capturedBody)
+```
 
 ---
-8. Redis 캐시 역직렬화 오류 (Jackson 3.x)
+## 8. Redis 캐시 역직렬화 오류 (Jackson 3.x)
 
 증상: 게시글 단건 조회 시 Redis 캐시 역직렬화 실패,
 Cannot construct instance of StudyPostResponse (no Creators) 오류
@@ -123,16 +130,18 @@ Cannot construct instance of StudyPostResponse (no Creators) 오류
 Kotlin data class에 @JsonCreator가 없으면 역직렬화 시 생성자를 찾지 못함
 
 해결: StudyPostResponse에 @JsonCreator + 각 파라미터에 @JsonProperty 추가
+```Kotlin
 data class StudyPostResponse @JsonCreator constructor(
     @JsonProperty("id") val id: UUID,
     @JsonProperty("title") val title: String,
     ...
 )
+```
 
 동일 문제 발생 위치: KakaoIdTokenPayload, KakaoTokenResponse도 같은 방식으로 수정
 
 ---
-9. 중복 지원 비즈니스 룰 누락
+## 9. 중복 지원 비즈니스 룰 누락
 
 증상: 동일 사용자가 다른 Idempotency-Key로 같은 게시글에 재지원 시 중복 저장
 
@@ -140,6 +149,7 @@ data class StudyPostResponse @JsonCreator constructor(
 사용자가 의도적으로 다시 지원하는 경우는 비즈니스 룰로 막아야 함
 
 해결: 도메인 엔티티에 중복 검증 추가
+```Kotlin
 // StudyPost.kt
 fun validateNotDuplicateApply(alreadyApplied: Boolean) {
     if (alreadyApplied) throw CustomException(ErrorCode.ALREADY_APPLIED)
@@ -149,13 +159,13 @@ fun validateNotDuplicateApply(alreadyApplied: Boolean) {
 post.validateNotDuplicateApply(
     applyRepository.existsByPostIdAndApplicantId(postId, userId)
 )
-
+```
 ---
-10. 스파이크 테스트 dial: i/o timeout
+## 10. 스파이크 테스트 dial: i/o timeout
 
 증상: 15,000 VU 스파이크 테스트에서 dial: i/o timeout 발생, 에러율 100%
 
-원인: Tomcat accept 큐(기본 200개) 포화 → TCP 연결 시도조차 타임아웃
+원인: Tomcat accept 큐(기본 200개) 포화 -> TCP 연결 시도조차 타임아웃
 서버가 응답을 못 주는 게 아니라 연결 자체가 OS 레벨에서 드롭됨
 
 분석: accept-count를 늘리면 빠른 실패(Fail Fast) 원칙에 어긋남.
@@ -165,24 +175,26 @@ post.validateNotDuplicateApply(
 실무라면 Auto Scaling으로 수평 확장, prod 환경 2개 인스턴스 + Nginx 로드밸런싱 구성이 이미 되어 있음
 
 ---
-11. 스파이크 테스트 한글 URL 인코딩 오류
+## 11. 스파이크 테스트 한글 URL 인코딩 오류
 
 증상: spike-search.js에서 Invalid character found in the request target 오류,
 검색 요청 62% 실패
 
 원인: k6에서 한글 키워드를 URL 인코딩 없이 그대로 전송
-→ Tomcat이 RFC 7230/3986 위반으로 요청 거부 (400)
+-> Tomcat이 RFC 7230/3986 위반으로 요청 거부 (400)
 
 해결: encodeURIComponent() 적용
+```Kotlin
 // 수정 전
 const res = http.get(`${BASE_URL}/api/posts/search?keyword=${keyword}`);
 
 // 수정 후
 const keyword = encodeURIComponent(KEYWORDS[__VU % KEYWORDS.length]);
 const res = http.get(`${BASE_URL}/api/posts/search?keyword=${keyword}`);
+```
 
 ---
-12. 스파이크 테스트 Idempotency 캐시로 인한 테스트 실패
+## 12. 스파이크 테스트 Idempotency 캐시로 인한 테스트 실패
 
 증상: 새 토큰으로 spike-idempotency.js 재실행 시에도 100% 실패
 
@@ -214,8 +226,8 @@ User 행을 두고 불필요하게 경합.
 생성한 `FOR UPDATE` 쿼리는 조인에 포함된 모든 테이블 행을 잠금 범위에 포함시킴.
 
 **해결**:
-\```kotlin
-// 수정 전: a.applicant까지 JOIN FETCH → applicant(User) 행도 락 범위에 포함
+```kotlin
+// 수정 전: a.applicant까지 JOIN FETCH -> applicant(User) 행도 락 범위에 포함
 @Lock(LockModeType.PESSIMISTIC_WRITE)
 @Query("SELECT a FROM ApplyJpaEntity a JOIN FETCH a.post JOIN FETCH a.applicant WHERE a.id = :applyId")
 
@@ -223,9 +235,9 @@ User 행을 두고 불필요하게 경합.
 @Lock(LockModeType.PESSIMISTIC_WRITE)
 @Query("SELECT a FROM ApplyJpaEntity a JOIN FETCH a.post WHERE a.id = :applyId")
 fun findByIdWithPostAndApplicantForUpdate(...)
-\```
+```
 
-- 락 쿼리는 실제 필드 사용 여부 기준으로 JOIN 제거 → 락 범위를 대상 행 자체로 한정
+- 락 쿼리는 실제 필드 사용 여부 기준으로 JOIN 제거 -> 락 범위를 대상 행 자체로 한정
 - 같은 패턴이 락과 무관한 조회 7곳(`DeleteStudyPostService`, `CloseStudyPostService`,
   `UpdateStudyPostService`, `FindAppliesService`, `UpdateCommentService`,
   `DeleteCommentService`, `PostScheduler`)
