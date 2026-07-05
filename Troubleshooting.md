@@ -198,3 +198,39 @@ export default function () {
     // ...
 }
 실행 단위로 키가 달라져 이전 캐시와 충돌하지 않음
+
+---
+## 13. 비관적 락 쿼리의 불필요한 JOIN FETCH로 인한 락 범위 확대
+
+**증상**: 락 쿼리 점검 중, 지원 동시성 제어에 쓰이는 `PESSIMISTIC_WRITE` 쿼리가 락 대상
+엔티티 외에 연관 엔티티까지 `JOIN FETCH`하고 있는 것을 발견. `SELECT ... FOR UPDATE`가
+조인된 테이블 행까지 함께 잠가, 게시글 하나에 지원이 몰릴 때 그 게시글 작성자의 User 행이
+매 지원 요청마다 반복적으로 잠기는 구조였음 — 작성자와 무관한 지원 트랜잭션들이 작성자의
+User 행을 두고 불필요하게 경합.
+
+**원인**: 지원 락 쿼리(`findByIdWithPostAndApplicantForUpdate`)와 게시글 락 쿼리
+(`findByIdWithAuthorForUpdate`)가 실제로는 필드를 쓰지 않는 연관관계(`a.applicant`,
+`p.author`)까지 `JOIN FETCH`하고 있었음. 락 대상 행 하나만 잠그려는 의도와 달리, JPA가
+생성한 `FOR UPDATE` 쿼리는 조인에 포함된 모든 테이블 행을 잠금 범위에 포함시킴.
+
+**해결**:
+\```kotlin
+// 수정 전: a.applicant까지 JOIN FETCH → applicant(User) 행도 락 범위에 포함
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("SELECT a FROM ApplyJpaEntity a JOIN FETCH a.post JOIN FETCH a.applicant WHERE a.id = :applyId")
+
+// 수정 후: 실제 값이 필요한 a.post만 유지, 미사용 a.applicant 제거
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("SELECT a FROM ApplyJpaEntity a JOIN FETCH a.post WHERE a.id = :applyId")
+fun findByIdWithPostAndApplicantForUpdate(...)
+\```
+
+- 락 쿼리는 실제 필드 사용 여부 기준으로 JOIN 제거 → 락 범위를 대상 행 자체로 한정
+- 같은 패턴이 락과 무관한 조회 7곳(`DeleteStudyPostService`, `CloseStudyPostService`,
+  `UpdateStudyPostService`, `FindAppliesService`, `UpdateCommentService`,
+  `DeleteCommentService`, `PostScheduler`)
+  `author.id`/`applicant.id`만 비교하는데 JOIN FETCH 버전으로 조회하고 있어 기본
+  `findById()`로 교체해도 동작 동일
+- 반대로 응답 직렬화(`FindStudyPostService`), ES 색인(`PostSyncKafkaConsumer`),
+  실제 연관 필드 사용(`TeamScheduleJpaRepository`)은 JOIN FETCH가 정당해 유지
+- 재발 방지를 위해 "소유자 검증 전용" 경량 조회 메서드를 별도로 두고 재사용하도록 정리
