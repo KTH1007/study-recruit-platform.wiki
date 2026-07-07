@@ -52,23 +52,30 @@ App 컨테이너만 롤링 재시작 — MySQL, Redis, Kafka 등 인프라 컨�
 
 GitHub Actions Secrets으로 관리하며 CD 실행 시 EC2에 `.env` 파일로 주입
 
-| 항목 | 변수명 |
-|------|--------|
-| DB 비밀번호 | `MYSQL_PASSWORD` |
-| JWT 시크릿 | `JWT_SECRET` |
+| 항목                   | 변수명                                   |
+| ---------------------- | ---------------------------------------- |
+| DB 비밀번호            | `MYSQL_PASSWORD`                         |
+| JWT 시크릿             | `JWT_SECRET`                             |
 | Kakao Client ID/Secret | `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET` |
-| Docker Hub 자격증명 | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` |
-| EC2 SSH 키 | `EC2_SSH_KEY`, `EC2_HOST` |
+| Docker Hub 자격증명    | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`  |
+| EC2 SSH 키             | `EC2_SSH_KEY`, `EC2_HOST`                |
+
+---
+
+## 프로덕션 하드닝
+
+- Swagger(`springdoc.api-docs`, `springdoc.swagger-ui`)는 운영 환경에서 비활성화 (`application-prod.yaml`)
+- CORS `allowed-origins`는 운영에서 `ALLOWED_ORIGINS` 환경변수로 제한 (로컬은 `*` 허용)
 
 ---
 
 ## SSL / 도메인
 
-| 항목 | 내용 |
-|------|------|
-| 도메인 | DuckDNS (무료 동적 도메인) |
+| 항목       | 내용                                      |
+| ---------- | ----------------------------------------- |
+| 도메인     | DuckDNS (무료 동적 도메인)                |
 | SSL 인증서 | Let's Encrypt + Certbot (90일, 자동 갱신) |
-| SSL 종료 | Nginx에서 처리 -> 내부 통신은 HTTP |
+| SSL 종료   | Nginx에서 처리 -> 내부 통신은 HTTP        |
 
 ---
 
