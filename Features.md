@@ -5,7 +5,8 @@
 - Kakao OAuth 2.0 로그인
 - JWT Access Token (30분) + Refresh Token (7일, Redis 저장)
 - Refresh Token 재발급 시 기존 토큰 삭제 (RTR 방식)
-- STOMP 연결 시 `StompJwtInterceptor`로 WebSocket도 JWT 인증
+- STOMP 연결(CONNECT) 시 `StompJwtInterceptor`로 WebSocket도 JWT 인증,
+  메시지 전송(SEND) 시에는 별도 Sliding Window Rate Limiting 적용
 
 ---
 
@@ -84,7 +85,8 @@
 
 - `@RateLimit` 어노테이션으로 API별 선택적 적용
 - Redis Sorted Set + Lua Script로 Sliding Window 원자적 처리
-- 키 구조: `rate:limit:{userId}:{endpoint}`
+- 키 구조: `rate:limit:{userId 또는 clientIp}:{endpoint}` — 미인증 요청은 클라이언트 IP 기준으로 폴백
+- STOMP CONNECT/SEND에도 별도 키(`rate:limit:stomp:{userId}:{destination}`)로 적용 (10초당 20건)
 - 초과 시 HTTP 429 반환
 
 ### Idempotency
