@@ -216,7 +216,7 @@ post.validateNotDuplicateApply(
 
 증상: 15,000 VU 스파이크 테스트에서 dial: i/o timeout 발생, 에러율 100%
 
-원인: Tomcat accept 큐(기본 200개) 포화 → TCP 연결 시도조차 타임아웃
+원인: Tomcat accept 큐(기본 100개) 포화 → TCP 연결 시도조차 타임아웃
 서버가 응답을 못 주는 게 아니라 연결 자체가 OS 레벨에서 드롭됨
 
 분석: accept-count를 늘리면 빠른 실패(Fail Fast) 원칙에 어긋남.
