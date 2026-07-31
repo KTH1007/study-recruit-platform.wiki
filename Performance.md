@@ -19,8 +19,6 @@
 | RPS    | 137/s  | 940/s (585% 향상) |
 
 `@Async("notificationExecutor")`로 알림 처리를 별도 Virtual Thread 풀로 분리.
-`ThreadPoolExecutor.DiscardPolicy`로 풀 포화 시 알림만 조용히 버림 (API 정상 응답 유지)
-
 ---
 
 ### 2. Redis 캐싱 (게시글 단건 조회)
