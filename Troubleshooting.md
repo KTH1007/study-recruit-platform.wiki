@@ -74,8 +74,6 @@ fun notificationExecutor(): Executor {
 }
 ```
 
-ThreadPoolExecutor.DiscardPolicy 적용 — 풀 포화 시 알림만 조용히 버리고 API 정상 응답 유지
-
 결과: 에러율 87% → 2.3%, RPS 137 → 940 (585% 향상)
 
 ---
